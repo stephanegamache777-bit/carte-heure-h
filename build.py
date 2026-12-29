@@ -16,8 +16,8 @@ import json, re, csv, io, os, unicodedata, datetime, urllib.request
 SB_BASE = os.environ.get("SHADOWBROKER_PUBLIC_URL",
                          "https://bigbodycobain.github.io/shadowbroker-live-data")
 # Laisser vide tant que la feuille n'est pas "publiee sur le Web".
-CYBER_CSV_URL     = os.environ.get("CYBER_CSV_URL", "")
-INCIDENTS_CSV_URL = os.environ.get("INCIDENTS_CSV_URL", "")
+CYBER_CSV_URL     = os.environ.get("CYBER_CSV_URL") or "https://docs.google.com/spreadsheets/d/e/2PACX-1vTkzRR6mIsiHvBLXVT60jTSdA-eGEW_s_rFp1mrM4psbSnVUnYqXVyyU0GWZF5g57HhxEIHoru55cd8/pub?gid=1952066509&single=true&output=csv"
+INCIDENTS_CSV_URL = os.environ.get("INCIDENTS_CSV_URL") or "https://docs.google.com/spreadsheets/d/e/2PACX-1vTkzRR6mIsiHvBLXVT60jTSdA-eGEW_s_rFp1mrM4psbSnVUnYqXVyyU0GWZF5g57HhxEIHoru55cd8/pub?gid=233109829&single=true&output=csv"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT  = os.path.join(HERE, "data.json")
@@ -113,7 +113,7 @@ GAZ = {
     "nouvelle ecosse": (45.00, -63.00), "nouveau brunswick": (46.50, -66.00),
     "terre neuve": (49.00, -56.00), "ile du prince edouard": (46.40, -63.20),
     # Pays frequents
-    "canada": (56.13, -106.35), "etats unis": (39.83, -98.58), "united states": (39.83, -98.58),
+    "canada": (45.42, -75.70), "etats unis": (39.83, -98.58), "united states": (39.83, -98.58),
     "usa": (39.83, -98.58), "france": (46.60, 2.35), "royaume uni": (54.00, -2.00),
     "united kingdom": (54.00, -2.00), "russie": (61.52, 105.32), "ukraine": (48.38, 31.17),
     "chine": (35.86, 104.20), "israel": (31.05, 34.85), "iran": (32.43, 53.69),
@@ -168,7 +168,7 @@ def build_cyber(url):
         if not c:
             continue
         items.sort(key=lambda x: x["d"], reverse=True)
-        out.append({"n": reg, "lat": c[0], "lng": c[1],
+        out.append({"n": re.sub(r"^Ville,\s*", "", reg), "lat": c[0], "lng": c[1],
                     "t": items[0]["t"], "items": items[:6]})
     return out
 
