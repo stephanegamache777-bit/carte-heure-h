@@ -1,0 +1,43 @@
+name: Rafraichir les donnees de la carte
+
+on:
+  schedule:
+    # Heures UTC ~= 07h00, 12h00 et 17h00 a Montreal (gratuit sur GitHub Actions).
+    - cron: "0 12 * * *"
+    - cron: "0 17 * * *"
+    - cron: "0 22 * * *"
+  workflow_dispatch: {}   # bouton "Run workflow" pour un rafraichissement manuel
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-carte
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Recuperer le depot
+        uses: actions/checkout@v4
+
+      - name: Regenerer data.json
+        env:
+          # Laisser vide tant que la feuille n'est pas "publiee sur le Web".
+          CYBER_CSV_URL: ${{ vars.CYBER_CSV_URL }}
+          INCIDENTS_CSV_URL: ${{ vars.INCIDENTS_CSV_URL }}
+        run: python3 build.py
+
+      - name: Publier si les donnees ont change
+        run: |
+          if [ -n "$(git status --porcelain data.json)" ]; then
+            git config user.name  "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data.json
+            git commit -m "Donnees de la carte: $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push
+            echo "data.json mis a jour."
+          else
+            echo "Aucun changement."
+          fi

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carte violence et cyber</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--deep:#071a2e;--land:#16395c;--edge:#2a5680;--ink:#f3f8ff;--soft:#a9c3dd;--sky:#8fd3ff;--pink:#ff5c8a;--rose:#c9879c;--sun:#ffd166}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--sky)}
+.band{padding-block:clamp(22px,3.5vw,48px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:300;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 10px}
+.lede{color:var(--soft);max-width:70ch;margin:0}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 24px;margin-top:22px}
+.fig b{display:block;font-weight:300;font-size:clamp(30px,4vw,44px);line-height:1.1}
+.fig span{color:var(--soft);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--edge);border-radius:22px;background:var(--deep);color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+.chip[aria-pressed=false]{opacity:.45}
+.chip i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.chip:focus-visible,.ctl button:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
+.mapbox{position:relative;background:var(--deep);border-radius:6px;overflow:hidden}
+#map{display:block;width:100%;height:auto;aspect-ratio:1.95;max-height:680px;touch-action:none;cursor:grab}
+.country{fill:var(--land);stroke:var(--bg);stroke-width:.5}
+.sphere{fill:var(--deep)}
+.ctl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.ctl button{width:44px;height:44px;border-radius:6px;border:1px solid var(--edge);background:var(--bg);color:var(--ink);font:inherit;font-size:20px;cursor:pointer}
+.pt{cursor:pointer}
+.pt.sel{stroke:#fff;stroke-width:2}
+aside{background:var(--deep);border-radius:6px;padding:18px;min-height:200px}
+aside h2{font-size:22px;font-weight:600;line-height:1.2;margin:0 0 4px}
+aside .meta{color:var(--soft);font-size:14px;margin:0 0 12px}
+aside ul{padding-left:18px;margin:0}
+aside li{margin-bottom:8px}
+.note{color:var(--soft);font-size:14px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px}
+h3{font-size:24px;font-weight:600;margin:0 0 12px}
+.list{list-style:none;padding:0;margin:0}
+.list li{padding:12px 0;border-top:1px solid var(--edge)}
+.list b{display:block;font-weight:600}
+.list small{color:var(--soft);font-size:14px}
+.lim{background:var(--deep)}
+.lim ul{margin:0;padding-left:18px;color:var(--soft);max-width:80ch}
+.wait{color:var(--soft);padding:24px}
+</style>
+</head>
+<body>
+<header class="band">
+<div class="wrap">
+<h1>Agressions armées et cyberattaques dans le monde</h1>
+<p class="lede" id="lede">Instantané du flux public ShadowBroker et de la feuille L'Heure H. Cliquez un point pour lire les titres et ouvrir les articles.</p>
+<div class="figs" id="figs"></div>
+</div>
+</header>
+
+<main class="band" style="padding-top:0">
+<div class="wrap">
+<div class="chips" id="chips" role="group" aria-label="Couches affichées"></div>
+<div class="stage">
+<div class="mapbox">
+<svg id="map" role="img" aria-label="Carte du monde des incidents"></svg>
+<div class="ctl">
+<button type="button" id="zin" aria-label="Zoomer">+</button>
+<button type="button" id="zout" aria-label="Dézoomer">−</button>
+<button type="button" id="zreset" aria-label="Revenir à la vue du monde">⟲</button>
+</div>
+<p class="wait" id="wait">Chargement de la carte…</p>
+</div>
+<aside id="panel" aria-live="polite">
+<h2>Choisissez un point</h2>
+<p class="meta">Les plus gros points roses sont les foyers d'agressions armées les plus couverts par la presse. Les cercles bleus sont les cyberattaques dans l'actualité.</p>
+<p class="note">Tous les titres viennent de sources automatiques et ne sont pas vérifiés.</p>
+</aside>
+</div>
+</div>
+</main>
+
+<section class="band">
+<div class="wrap cols">
+<div>
+<h3>Cyberattaques dans l'actualité</h3>
+<ul class="list" id="cylist"></ul>
+</div>
+<div>
+<h3>Failles critiques exploitées</h3>
+<p class="note" style="margin-top:-6px">Signalées par l'agence américaine CISA. Elles n'ont pas de lieu, d'où cette liste.</p>
+<ul class="list" id="kevlist"></ul>
+</div>
+</div>
+</section>
+
+<section class="band lim">
+<div class="wrap">
+<h3>À savoir avant de citer la carte</h3>
+<ul>
+<li>Les points roses et vieux-rose viennent de GDELT, un répertoire automatique d'événements de presse. Un point regroupe plusieurs articles d'un même lieu. Seuls les titres qui parlent de violence sont gardés, mais certains restent hors sujet.</li>
+<li>Beaucoup de positions sont approximatives : un événement sans lieu précis est placé au centre de son pays.</li>
+<li>Les serveurs malveillants sont placés d'après la géolocalisation de leur adresse IP, ce qui ne dit rien du pays des attaquants.</li>
+<li>Une attribution (un pays accusé d'une cyberattaque) est celle du titre de l'article, pas un fait établi.</li>
+<li>C'est un instantané : il ne se met pas à jour tout seul. Demandez à Claude de le rafraîchir.</li>
+</ul>
+</div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mois=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const gd=s=>{s=String(s||'');return s.length===8?(+s.slice(6))+' '+mois[+s.slice(4,6)-1]:s};
+const iso=s=>{const d=new Date(s);return isNaN(d)?'':d.getDate()+' '+mois[d.getMonth()]+', '+String(d.getHours()).padStart(2,'0')+' h '+String(d.getMinutes()).padStart(2,'0')};
+const linkList=items=>'<ul>'+items.map(i=>`<li><a href="${esc(i.u)}" target="_blank" rel="noopener">${esc(i.t)}</a>${i.s?` <span class="note">— ${esc(i.s)}</span>`:''}</li>`).join('')+'</ul>';
+
+const L=[
+ {k:'viol',name:'Agressions armées',col:'var(--pink)',on:true},
+ {k:'conf',name:'Affrontements armés',col:'var(--rose)',on:false},
+ {k:'cy',name:'Cyberattaques',col:'var(--sky)',on:true},
+ {k:'mal',name:'Serveurs malveillants',col:'#5aa7d6',on:false},
+ {k:'out',name:'Pannes internet',col:'var(--sun)',on:true},
+ {k:'inc',name:'Incidents L\'Heure H',col:'#fff',on:true}
+];
+
+const svg=d3.select('#map');
+const g=svg.append('g');
+const proj=d3.geoNaturalEarth1();
+const path=d3.geoPath(proj);
+let W=0,H=0,K=1,world=null,D=null;
+
+function radius(k,d){
+ if(k==='viol')return Math.min(16,3.5+Math.sqrt(d.a||1)/1.6);
+ if(k==='conf')return 2.6;
+ if(k==='cy')return 12;
+ if(k==='mal')return 2.2;
+ if(k==='out')return 2.5+Math.min(4,(d.sv||1)/7);
+ if(k==='inc')return 7;
+ return 4;
+}
+
+function show(k,d,el){
+ d3.selectAll('.pt.sel').classed('sel',false);
+ if(el)d3.select(el).classed('sel',true);
+ const p=$('#panel');let h='';
+ if(k==='viol'||k==='conf'){
+  h=`<h2>${esc(d.n)}</h2><p class="meta">${k==='viol'?'Agression armée':'Affrontement armé'} · ${esc(gd(d.d))} · ${esc(d.a)} articles (GDELT)</p>${linkList(d.h)}<p class="note">Titres GDELT non vérifiés ; certains ne concernent pas l'événement.</p>`;
+ }else if(k==='cy'){
+  h=`<h2>${esc(d.t)}</h2><p class="meta">${esc(d.n)} · ${esc(iso(d.items[0].d))}</p>${linkList(d.items)}<p class="note">Feuille L'Heure H, onglet Récents. À vérifier.</p>`;
+ }else if(k==='mal'){
+  h=`<h2>Serveur ${esc(d.f)}</h2><p class="meta">Pays de l'adresse : ${esc(d.c)} · statut : ${esc(d.s)}</p><p>Serveur de commande d'un logiciel malveillant, repéré par les traqueurs abuse.ch, ViriBack et C2IntelFeeds.</p><p class="note">La position vient de la géolocalisation de l'adresse IP et ne désigne pas les attaquants.</p>`;
+ }else if(k==='out'){
+  h=`<h2>Panne internet — ${esc(d.r)}</h2><p class="meta">${esc(d.c)} · niveau ${esc(d.lv)} · gravité ${esc(d.sv)}</p><p>Baisse de connectivité détectée par le routage internet (BGP). La cause n'est pas connue : panne, coupure volontaire ou attaque.</p>`;
+ }else if(k==='inc'){
+  h=`<h2>${esc(d.n)}</h2><p class="meta">${esc(d.type)} · sévérité ${esc(d.sev)}/5 · ${esc(d.st)}</p><p>Incident suivi dans l'onglet Incidents de la feuille L'Heure H.</p>`;
+ }
+ p.innerHTML=h;
+ if(innerWidth<=900)p.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest'});
+}
+
+function draw(){
+ if(!world||!D)return;
+ const box=svg.node().getBoundingClientRect();W=box.width;H=box.height;
+ svg.attr('viewBox',`0 0 ${W} ${H}`);
+ proj.fitExtent([[6,6],[W-6,H-6]],{type:'Sphere'});
+ g.selectAll('*').remove();
+ g.append('path').attr('class','sphere').attr('d',path({type:'Sphere'}));
+ g.append('g').selectAll('path').data(world).join('path').attr('class','country').attr('d',path);
+ const order=['conf','mal','out','viol','inc','cy'];
+ for(const l of order.map(k=>L.find(x=>x.k===k))){
+  const rows=D[l.k]||[];
+  const layer=g.append('g').attr('data-k',l.k).style('display',l.on?null:'none');
+  const sorted=l.k==='viol'?[...rows].sort((a,b)=>b.a-a.a):rows;
+  layer.selectAll('circle').data(sorted).join('circle')
+   .attr('class','pt')
+   .attr('cx',d=>proj([d.lng,d.lat])[0]).attr('cy',d=>proj([d.lng,d.lat])[1])
+   .attr('r',d=>radius(l.k,d)/Math.sqrt(K))
+   .attr('fill',l.k==='cy'?'none':l.col)
+   .attr('stroke',l.k==='cy'?l.col:(l.k==='inc'?'var(--bg)':'none'))
+   .attr('stroke-width',l.k==='cy'?3.5/Math.sqrt(K):1)
+   .attr('fill-opacity',l.k==='conf'||l.k==='mal'?.55:.85)
+   .attr('tabindex',l.k==='mal'||l.k==='conf'?null:0)
+   .on('click',function(e,d){show(l.k,d,this)})
+   .on('keydown',function(e,d){if(e.key==='Enter'||e.key===' '){e.preventDefault();show(l.k,d,this)}})
+   .append('title').text(d=>d.n||d.t||d.r||d.f);
+ }
+}
+
+const zoom=d3.zoom().scaleExtent([1,12]).on('zoom',e=>{
+ K=e.transform.k;g.attr('transform',e.transform);
+ g.selectAll('circle').attr('r',function(d){const k=this.parentNode.dataset.k;return radius(k,d)/Math.sqrt(K)})
+  .attr('stroke-width',function(){return this.parentNode.dataset.k==='cy'?3.5/Math.sqrt(K):1});
+});
+svg.call(zoom);
+$('#zin').addEventListener('click',()=>svg.transition().duration(250).call(zoom.scaleBy,1.6));
+$('#zout').addEventListener('click',()=>svg.transition().duration(250).call(zoom.scaleBy,1/1.6));
+$('#zreset').addEventListener('click',()=>svg.transition().duration(250).call(zoom.transform,d3.zoomIdentity));
+
+function chips(){
+ $('#chips').innerHTML=L.map(l=>`<button type="button" class="chip" id="chip-${l.k}" aria-pressed="${l.on}"><i style="background:${l.col}"></i>${esc(l.name)} <span class="note">${(D[l.k]||[]).length}</span></button>`).join('');
+ for(const l of L)$('#chip-'+l.k).addEventListener('click',e=>{
+  l.on=!l.on;e.currentTarget.setAttribute('aria-pressed',l.on);
+  g.select(`g[data-k="${l.k}"]`).style('display',l.on?null:'none');
+ });
+}
+
+function lists(){
+ $('#cylist').innerHTML=D.cy.map(c=>`<li><b>${esc(c.t)}</b><small>${esc(c.n)} · ${esc(iso(c.items[0].d))} · ${c.items.length} article${c.items.length>1?'s':''}</small>${linkList(c.items)}</li>`).join('');
+ $('#kevlist').innerHTML=D.kev.map(k=>`<li><b>${esc(k.v)} — ${esc(k.p)}</b><small>${esc(k.id)} · ajoutée le ${esc(gd(k.d.replace(/-/g,'')))}</small><div>${esc(k.n)}</div></li>`).join('');
+ const art=D.cy.reduce((s,c)=>s+c.items.length,0);
+ $('#figs').innerHTML=[
+  [D.viol.length,'foyers d\'agressions armées'],
+  [D.cy.length,'cyberattaques dans l\'actualité'],
+  [D.out.length,'pannes internet en cours'],
+  [D.mal.length,'serveurs malveillants actifs']
+ ].map(f=>`<div class="fig"><b>${esc(f[0])}</b><span>${esc(f[1])}</span></div>`).join('');
+ $('#lede').textContent=`Instantané du ${iso(D.snapshot)} : flux public ShadowBroker et feuille L'Heure H (${art} articles cyber). Cliquez un point pour lire les titres et ouvrir les articles.`;
+}
+
+Promise.all([fetch('world.json').then(r=>r.json()),fetch('data.json').then(r=>r.json())]).then(([w,d])=>{
+ world=topojson.feature(w,w.objects.countries).features;D=d;
+ $('#wait').remove();chips();lists();draw();
+ const ro=new ResizeObserver(draw);ro.observe(svg.node());
+}).catch(()=>{$('#wait').textContent='La carte n\'a pas pu se charger. Rechargez la page.'});
+}
+</script>
+</body>
+</html>
