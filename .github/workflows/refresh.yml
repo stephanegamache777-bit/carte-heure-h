@@ -1,4 +1,4 @@
-name: Rafraichir les donnees de la carte
+name: Rafraichir et publier la carte
 
 on:
   schedule:
@@ -6,38 +6,40 @@ on:
     - cron: "0 12 * * *"
     - cron: "0 17 * * *"
     - cron: "0 22 * * *"
-  workflow_dispatch: {}   # bouton "Run workflow" pour un rafraichissement manuel
+  push:
+    branches: [main]
+  workflow_dispatch: {}
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 
 concurrency:
-  group: refresh-carte
+  group: pages
   cancel-in-progress: false
 
 jobs:
-  refresh:
+  build-deploy:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - name: Recuperer le depot
         uses: actions/checkout@v4
 
-      - name: Regenerer data.json
-        env:
-          # Laisser vide tant que la feuille n'est pas "publiee sur le Web".
-          CYBER_CSV_URL: ${{ vars.CYBER_CSV_URL }}
-          INCIDENTS_CSV_URL: ${{ vars.INCIDENTS_CSV_URL }}
+      - name: Regenerer data.json (donnees fraiches)
         run: python3 build.py
 
-      - name: Publier si les donnees ont change
-        run: |
-          if [ -n "$(git status --porcelain data.json)" ]; then
-            git config user.name  "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add data.json
-            git commit -m "Donnees de la carte: $(date -u +%Y-%m-%dT%H:%MZ)"
-            git push
-            echo "data.json mis a jour."
-          else
-            echo "Aucun changement."
-          fi
+      - name: Preparer Pages
+        uses: actions/configure-pages@v5
+
+      - name: Televerser le site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "."
+
+      - name: Publier sur GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v4
