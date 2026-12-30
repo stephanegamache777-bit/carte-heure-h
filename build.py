@@ -3,7 +3,7 @@
 """Regenere data.json pour la carte L'Heure H.
 
 Sources :
-  - flux public ShadowBroker (sans cle) : agressions, affrontements,
+  - flux de veille public (sans cle) : agressions, affrontements,
     serveurs malveillants, pannes internet, failles CISA ;
   - CSV "Publier sur le Web" de la feuille Google (optionnel) : cyberattaques
     et incidents L'Heure H. Si les URL CSV ne sont pas fournies ou sont
@@ -13,7 +13,7 @@ Stdlib uniquement. Concu pour tourner dans une GitHub Action.
 """
 import json, re, csv, io, os, unicodedata, datetime, urllib.request
 
-SB_BASE = os.environ.get("SHADOWBROKER_PUBLIC_URL",
+SB_BASE = os.environ.get("FEED_PUBLIC_URL",
                          "https://bigbodycobain.github.io/shadowbroker-live-data")
 # Laisser vide tant que la feuille n'est pas "publiee sur le Web".
 CYBER_CSV_URL     = os.environ.get("CYBER_CSV_URL") or "https://docs.google.com/spreadsheets/d/e/2PACX-1vTkzRR6mIsiHvBLXVT60jTSdA-eGEW_s_rFp1mrM4psbSnVUnYqXVyyU0GWZF5g57HhxEIHoru55cd8/pub?gid=1952066509&single=true&output=csv"
@@ -30,7 +30,7 @@ def fetch(url):
 def fetch_json(url):
     return json.loads(fetch(url))
 
-# --- Flux ShadowBroker ---------------------------------------------------
+# --- Flux de veille public ----------------------------------------------
 class Feed:
     def __init__(self, base):
         self.base = base.rstrip("/"); self._m = None; self._b = {}

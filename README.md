@@ -8,7 +8,7 @@ simple `<iframe>`.
 
 - **La page** (`index.html`) affiche la carte et charge `data.json` et `world.json`.
 - **`build.py`** régénère `data.json` à partir :
-  - du **flux public ShadowBroker** (agressions, affrontements, serveurs
+  - d'un **flux de veille public** (agressions, affrontements, serveurs
     malveillants, pannes internet, failles CISA) — sans aucune clé ;
   - des **CSV publiés** de la feuille Google (cyberattaques + incidents L'Heure H),
     seulement si les URL sont configurées (voir plus bas). Sinon, ces deux couches

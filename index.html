@@ -56,7 +56,7 @@ h3{font-size:24px;font-weight:600;margin:0 0 12px}
 <header class="band">
 <div class="wrap">
 <h1>Agressions armées et cyberattaques dans le monde</h1>
-<p class="lede" id="lede">Instantané du flux public ShadowBroker et de la feuille L'Heure H. Cliquez un point pour lire les titres et ouvrir les articles.</p>
+<p class="lede" id="lede">Instantané de la veille L'Heure H. Cliquez un point pour lire les titres et ouvrir les articles.</p>
 <div class="figs" id="figs"></div>
 </div>
 </header>
@@ -221,7 +221,7 @@ function lists(){
   [D.out.length,'pannes internet en cours'],
   [D.mal.length,'serveurs malveillants actifs']
  ].map(f=>`<div class="fig"><b>${esc(f[0])}</b><span>${esc(f[1])}</span></div>`).join('');
- $('#lede').textContent=`Instantané du ${iso(D.snapshot)} : flux public ShadowBroker et feuille L'Heure H (${art} articles cyber). Cliquez un point pour lire les titres et ouvrir les articles.`;
+ $('#lede').textContent=`Instantané du ${iso(D.snapshot)} : veille L'Heure H (${art} articles cyber). Cliquez un point pour lire les titres et ouvrir les articles.`;
 }
 
 Promise.all([fetch('world.json').then(r=>r.json()),fetch('data.json').then(r=>r.json())]).then(([w,d])=>{
