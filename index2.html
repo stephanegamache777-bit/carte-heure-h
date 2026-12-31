@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carte violence et cyber</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--deep:#071a2e;--land:#16395c;--edge:#2a5680;--ink:#f3f8ff;--soft:#a9c3dd;--sky:#8fd3ff;--pink:#ff5c8a;--rose:#c9879c;--sun:#ffd166}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--sky)}
+.band{padding-block:clamp(22px,3.5vw,48px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:300;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 10px}
+.lede{color:var(--soft);max-width:70ch;margin:0}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 24px;margin-top:22px}
+.fig b{display:block;font-weight:300;font-size:clamp(30px,4vw,44px);line-height:1.1}
+.fig span{color:var(--soft);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--edge);border-radius:22px;background:var(--deep);color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+.chip[aria-pressed=false]{opacity:.45}
+.chip i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.chip:focus-visible,.ctl button:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
+.mapbox{position:relative;background:var(--deep);border-radius:6px;overflow:hidden}
+#map{display:block;width:100%;height:clamp(420px,65vh,680px);background:var(--deep)}
+.country{fill:var(--land);stroke:var(--bg);stroke-width:.5}
+.sphere{fill:var(--deep)}
+.ctl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.ctl button{width:44px;height:44px;border-radius:6px;border:1px solid var(--edge);background:var(--bg);color:var(--ink);font:inherit;font-size:20px;cursor:pointer}
+.pt{cursor:pointer}
+.pt.sel{stroke:#fff;stroke-width:2}
+aside{background:var(--deep);border-radius:6px;padding:18px;min-height:200px}
+aside h2{font-size:22px;font-weight:600;line-height:1.2;margin:0 0 4px}
+aside .meta{color:var(--soft);font-size:14px;margin:0 0 12px}
+aside ul{padding-left:18px;margin:0}
+aside li{margin-bottom:8px}
+.note{color:var(--soft);font-size:14px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px}
+h3{font-size:24px;font-weight:600;margin:0 0 12px}
+.list{list-style:none;padding:0;margin:0}
+.list li{padding:12px 0;border-top:1px solid var(--edge)}
+.list b{display:block;font-weight:600}
+.list small{color:var(--soft);font-size:14px}
+.lim{background:var(--deep)}
+.lim ul{margin:0;padding-left:18px;color:var(--soft);max-width:80ch}
+.wait{color:var(--soft);padding:24px}
+/* Poste de surveillance : carte centrale, indicateurs et flux de veille. */
+:root{--bg:#090f19;--deep:#101a28;--land:#243b4c;--edge:#304458;--ink:#edf4fa;--soft:#b0c3d1;--sky:#8dd8ff}
+body{font-size:14px}
+.band{padding:20px clamp(14px,2vw,30px)}
+.wrap{max-width:1800px}
+header.band{border-bottom:1px solid var(--edge);padding-block:16px}
+h1{font-size:clamp(24px,3vw,34px);font-weight:600;letter-spacing:-.03em}
+.lede{font-size:13px;max-width:none}
+.figs{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
+.fig{background:#152231;border:1px solid var(--edge);border-radius:6px;padding:10px 12px}
+.fig b{font-size:24px;font-weight:600}.fig span{font-size:12px}
+.stage{grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:10px}
+.mapbox,aside,.cols>div{border:1px solid var(--edge);border-radius:6px}
+#map{height:clamp(520px,72vh,850px)}
+.chips{margin-bottom:10px}.chip{min-height:36px;padding:0 11px;font-size:13px}
+aside{min-height:250px}aside h2{font-size:19px}
+.cols{gap:10px}.cols>div{background:var(--deep);padding:16px;max-height:500px;overflow:auto}
+h3{font-size:18px}.list li{padding:10px 0}
+@media(max-width:900px){.stage{grid-template-columns:1fr}#map{height:60vh;min-height:400px}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="band">
+<div class="wrap">
+<h1>Centre de surveillance mondiale</h1>
+<p class="lede" id="lede">Instantané de la veille L'Heure H. Cliquez un point pour lire les titres et ouvrir les articles.</p>
+<div class="figs" id="figs"></div>
+</div>
+</header>
+
+<main class="band" style="padding-top:0">
+<div class="wrap">
+<div class="chips" id="chips" role="group" aria-label="Couches affichées"></div>
+<p class="note" id="earthquake-status" role="status">Chargement des séismes USGS…</p>
+<div class="stage">
+<div class="mapbox">
+<div id="map" aria-label="Carte détaillée du monde des incidents"></div>
+<p class="wait" id="wait">Chargement de la carte…</p>
+</div>
+<aside id="panel" aria-live="polite">
+<h2>Choisissez un point</h2>
+<p class="meta">Les plus gros points roses sont les foyers d'agressions armées les plus couverts par la presse. Les cercles bleus sont les cyberattaques dans l'actualité.</p>
+<p class="note">Tous les titres viennent de sources automatiques et ne sont pas vérifiés.</p>
+</aside>
+</div>
+</div>
+</main>
+
+<section class="band">
+<div class="wrap">
+<h3>Carte mondiale en direct — World Monitor</h3>
+<p class="note">Conflits, séismes et routes commerciales. Les données et leur actualisation sont fournies par World Monitor.</p>
+<iframe src="https://www.worldmonitor.app/embed?layers=conflicts%2Cearthquakes%2CtradeRoutes&amp;center=40.093%2C-77.127&amp;zoom=5.36&amp;theme=light&amp;variant=full" title="Carte interactive World Monitor" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:520px;border:0;display:block" allowfullscreen></iframe>
+<p class="note">Si la carte ne s’affiche pas, <a href="https://www.worldmonitor.app/" target="_blank" rel="noopener">ouvrir World Monitor</a>.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap cols">
+<div>
+<h3>Cyberattaques dans l'actualité</h3>
+<ul class="list" id="cylist"></ul>
+</div>
+<div>
+<h3>Failles critiques exploitées</h3>
+<p class="note" style="margin-top:-6px">Signalées par l'agence américaine CISA. Elles n'ont pas de lieu, d'où cette liste.</p>
+<ul class="list" id="kevlist"></ul>
+</div>
+<div>
+<h3>Alertes et observations mondiales</h3>
+<p class="note">Consultez les sources pour les dernières mises à jour. Ces liens ne constituent pas des alertes locales en temps réel.</p>
+<ul class="list">
+<li><b>Catastrophes naturelles</b><a href="https://www.gdacs.org/" target="_blank" rel="noopener">Alertes mondiales GDACS</a></li>
+<li><b>Météo</b><a href="https://worldweather.wmo.int/" target="_blank" rel="noopener">Prévisions officielles — Organisation météorologique mondiale</a></li>
+<li><b>Santé</b><a href="https://www.who.int/emergencies/disease-outbreak-news" target="_blank" rel="noopener">Bulletins sur les flambées épidémiques — OMS</a></li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="band lim">
+<div class="wrap">
+<h3>À savoir avant de citer la carte</h3>
+<ul>
+<li>Les points roses et vieux-rose viennent de GDELT, un répertoire automatique d'événements de presse. Un point regroupe plusieurs articles d'un même lieu. Seuls les titres qui parlent de violence sont gardés, mais certains restent hors sujet.</li>
+<li>Beaucoup de positions sont approximatives : un événement sans lieu précis est placé au centre de son pays.</li>
+<li>Les serveurs malveillants sont placés d'après la géolocalisation de leur adresse IP, ce qui ne dit rien du pays des attaquants.</li>
+<li>Une attribution (un pays accusé d'une cyberattaque) est celle du titre de l'article, pas un fait établi.</li>
+<li>C'est un instantané : il ne se met pas à jour tout seul. Demandez à Claude de le rafraîchir.</li>
+</ul>
+</div>
+</section>
+
+<script src="vendor/d3.min.js"></script>
+<script src="vendor/topojson.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mois=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const gd=s=>{s=String(s||'');return s.length===8?(+s.slice(6))+' '+mois[+s.slice(4,6)-1]:s};
+const iso=s=>{const d=new Date(s);return isNaN(d)?'':d.getDate()+' '+mois[d.getMonth()]+', '+String(d.getHours()).padStart(2,'0')+' h '+String(d.getMinutes()).padStart(2,'0')};
+const linkList=items=>'<ul>'+items.map(i=>`<li><a href="${esc(i.u)}" target="_blank" rel="noopener">${esc(i.t)}</a>${i.s?` <span class="note">— ${esc(i.s)}</span>`:''}</li>`).join('')+'</ul>';
+
+const L=[
+ {k:'viol',name:'Agressions armées',col:'var(--pink)',on:true},
+ {k:'conf',name:'Affrontements armés',col:'var(--rose)',on:false},
+ {k:'cy',name:'Cyberattaques',col:'var(--sky)',on:true},
+ {k:'mal',name:'Serveurs malveillants',col:'#5aa7d6',on:false},
+ {k:'out',name:'Pannes internet',col:'var(--sun)',on:true},
+ {k:'inc',name:'Incidents L\'Heure H',col:'#fff',on:true},
+ {k:'quake',name:'Séismes (7 jours)',col:'#ffad42',on:true}
+];
+
+let D=null;
+const map=window.L?window.L.map('map',{worldCopyJump:true,minZoom:2,maxZoom:19}).setView([25,0],2):null;
+const layers={};
+if(map){
+ window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">Contributeurs OpenStreetMap</a>'}).addTo(map);
+ for(const layer of L){layers[layer.k]=window.L.layerGroup();if(layer.on)layers[layer.k].addTo(map)}
+}
+
+function radius(k,d){
+ if(k==='viol')return Math.min(16,3.5+Math.sqrt(d.a||1)/1.6);
+ if(k==='conf')return 2.6;
+ if(k==='cy')return 12;
+ if(k==='mal')return 2.2;
+ if(k==='out')return 2.5+Math.min(4,(d.sv||1)/7);
+ if(k==='inc')return 7;
+ return 4;
+}
+
+function show(k,d,el){
+ d3.selectAll('.pt.sel').classed('sel',false);
+ if(el)d3.select(el).classed('sel',true);
+ const p=$('#panel');let h='';
+ if(k==='viol'||k==='conf'){
+  h=`<h2>${esc(d.n)}</h2><p class="meta">${k==='viol'?'Agression armée':'Affrontement armé'} · ${esc(gd(d.d))} · ${esc(d.a)} articles (GDELT)</p>${linkList(d.h)}<p class="note">Titres GDELT non vérifiés ; certains ne concernent pas l'événement.</p>`;
+ }else if(k==='cy'){
+  h=`<h2>${esc(d.t)}</h2><p class="meta">${esc(d.n)} · ${esc(iso(d.items[0].d))}</p>${linkList(d.items)}<p class="note">Feuille L'Heure H, onglet Récents. À vérifier.</p>`;
+ }else if(k==='mal'){
+  h=`<h2>Serveur ${esc(d.f)}</h2><p class="meta">Pays de l'adresse : ${esc(d.c)} · statut : ${esc(d.s)}</p><p>Serveur de commande d'un logiciel malveillant, repéré par les traqueurs abuse.ch, ViriBack et C2IntelFeeds.</p><p class="note">La position vient de la géolocalisation de l'adresse IP et ne désigne pas les attaquants.</p>`;
+ }else if(k==='out'){
+  h=`<h2>Panne internet — ${esc(d.r)}</h2><p class="meta">${esc(d.c)} · niveau ${esc(d.lv)} · gravité ${esc(d.sv)}</p><p>Baisse de connectivité détectée par le routage internet (BGP). La cause n'est pas connue : panne, coupure volontaire ou attaque.</p>`;
+ }else if(k==='quake'){
+  h=`<h2>${esc(d.n)}</h2><p class="meta">Magnitude ${esc(d.mag)} · ${esc(iso(d.time))} · profondeur ${esc(d.depth)} km</p><p><a href="${esc(d.url)}" target="_blank" rel="noopener">Consulter la fiche USGS</a></p><p class="note">Données préliminaires susceptibles d’être révisées.</p>`;
+ }else if(k==='inc'){
+  h=`<h2>${esc(d.n)}</h2><p class="meta">${esc(d.type)} · sévérité ${esc(d.sev)}/5 · ${esc(d.st)}</p><p>Incident suivi dans l'onglet Incidents de la feuille L'Heure H.</p>`;
+ }
+ p.innerHTML=h;
+ if(innerWidth<=900)p.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest'});
+}
+
+function draw(){
+ if(!map||!D)return;
+ for(const layer of L){
+  const group=layers[layer.k];group.clearLayers();
+  for(const item of D[layer.k]||[]){
+   if(!Number.isFinite(Number(item.lat))||!Number.isFinite(Number(item.lng))||item.lat===null||item.lng===null)continue;
+   const color=layer.col.startsWith('var(')?getComputedStyle(document.documentElement).getPropertyValue(layer.col.slice(4,-1)).trim():layer.col;
+   const marker=window.L.circleMarker([Number(item.lat),Number(item.lng)],{radius:radius(layer.k,item),color,weight:layer.k==='cy'?3:1,fillColor:color,fillOpacity:layer.k==='cy'?0:.75});
+   marker.bindTooltip(String(item.n||item.t||item.r||item.f||'Incident').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+   marker.on('click',()=>show(layer.k,item));marker.addTo(group);
+  }
+ }
+}
+
+function chips(){
+ $('#chips').innerHTML=L.map(l=>`<button type="button" class="chip" id="chip-${l.k}" aria-pressed="${l.on}"><i style="background:${l.col}"></i>${esc(l.name)} <span class="note">${(D[l.k]||[]).length}</span></button>`).join('');
+ for(const l of L)$('#chip-'+l.k).addEventListener('click',e=>{
+  l.on=!l.on;e.currentTarget.setAttribute('aria-pressed',l.on);
+  if(l.on)layers[l.k].addTo(map);else map.removeLayer(layers[l.k]);
+ });
+}
+
+function lists(){
+ $('#cylist').innerHTML=D.cy.map(c=>`<li><b>${esc(c.t)}</b><small>${esc(c.n)} · ${esc(iso(c.items[0].d))} · ${c.items.length} article${c.items.length>1?'s':''}</small>${linkList(c.items)}</li>`).join('');
+ $('#kevlist').innerHTML=D.kev.map(k=>`<li><b>${esc(k.v)} — ${esc(k.p)}</b><small>${esc(k.id)} · ajoutée le ${esc(gd(k.d.replace(/-/g,'')))}</small><div>${esc(k.n)}</div></li>`).join('');
+ const art=D.cy.reduce((s,c)=>s+c.items.length,0);
+ $('#figs').innerHTML=[
+  [D.viol.length,'foyers d\'agressions armées'],
+  [D.cy.length,'cyberattaques dans l\'actualité'],
+  [D.out.length,'pannes internet en cours'],
+  [D.mal.length,'serveurs malveillants actifs']
+ ].map(f=>`<div class="fig"><b>${esc(f[0])}</b><span>${esc(f[1])}</span></div>`).join('');
+ $('#lede').textContent=`Instantané du ${iso(D.snapshot)} : veille L'Heure H (${art} articles cyber). Cliquez un point pour lire les titres et ouvrir les articles.`;
+}
+
+Promise.all([fetch('data.json').then(r=>{if(!r.ok)throw Error('data');return r.json()})]).then(([d])=>{
+ if(!map)throw Error('map');D=d;
+ D.quake=[];$('#wait').remove();chips();lists();draw();
+ fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson').then(r=>{if(!r.ok)throw Error('USGS');return r.json()}).then(feed=>{
+  D.quake=feed.features.filter(f=>f.geometry&&f.properties.type==='earthquake'&&f.properties.url&&new URL(f.properties.url).hostname==='earthquake.usgs.gov').map(f=>({lng:f.geometry.coordinates[0],lat:f.geometry.coordinates[1],depth:f.geometry.coordinates[2],n:f.properties.place||'Séisme',mag:f.properties.mag,time:f.properties.time,url:f.properties.url}));
+  draw();const button=$('#chip-quake');if(button)button.querySelector('.note').textContent=D.quake.length;
+  $('#earthquake-status').textContent=`Séismes de magnitude 2,5 et plus durant les 7 derniers jours : ${D.quake.length} · source USGS · actualisé à ${new Date().toLocaleString('fr-CA')}.`;
+ }).catch(()=>{$('#earthquake-status').textContent='Séismes USGS indisponibles : le flux n’a pas pu être chargé.'});
+}).catch(()=>{$('#wait').textContent='La carte n\'a pas pu se charger. Rechargez la page.'});
+}
+</script>
+</body>
+</html>
