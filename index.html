@@ -6,6 +6,7 @@
 <title>Carte violence et cyber</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{color-scheme:dark;--bg:#0a2540;--deep:#071a2e;--land:#16395c;--edge:#2a5680;--ink:#f3f8ff;--soft:#a9c3dd;--sky:#8fd3ff;--pink:#ff5c8a;--rose:#c9879c;--sun:#ffd166}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
@@ -28,7 +29,7 @@ h1{font-weight:300;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 10
 .stage{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
 @media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
 .mapbox{position:relative;background:var(--deep);border-radius:6px;overflow:hidden}
-#map{display:block;width:100%;height:auto;aspect-ratio:1.95;max-height:680px;touch-action:none;cursor:grab}
+#map{display:block;width:100%;height:clamp(420px,65vh,680px);background:var(--deep)}
 .country{fill:var(--land);stroke:var(--bg);stroke-width:.5}
 .sphere{fill:var(--deep)}
 .ctl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
@@ -50,12 +51,32 @@ h3{font-size:24px;font-weight:600;margin:0 0 12px}
 .lim{background:var(--deep)}
 .lim ul{margin:0;padding-left:18px;color:var(--soft);max-width:80ch}
 .wait{color:var(--soft);padding:24px}
+/* Poste de surveillance : carte centrale, indicateurs et flux de veille. */
+:root{--bg:#090f19;--deep:#101a28;--land:#243b4c;--edge:#304458;--ink:#edf4fa;--soft:#b0c3d1;--sky:#8dd8ff}
+body{font-size:14px}
+.band{padding:20px clamp(14px,2vw,30px)}
+.wrap{max-width:1800px}
+header.band{border-bottom:1px solid var(--edge);padding-block:16px}
+h1{font-size:clamp(24px,3vw,34px);font-weight:600;letter-spacing:-.03em}
+.lede{font-size:13px;max-width:none}
+.figs{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
+.fig{background:#152231;border:1px solid var(--edge);border-radius:6px;padding:10px 12px}
+.fig b{font-size:24px;font-weight:600}.fig span{font-size:12px}
+.stage{grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:10px}
+.mapbox,aside,.cols>div{border:1px solid var(--edge);border-radius:6px}
+#map{height:clamp(520px,72vh,850px)}
+.chips{margin-bottom:10px}.chip{min-height:36px;padding:0 11px;font-size:13px}
+aside{min-height:250px}aside h2{font-size:19px}
+.cols{gap:10px}.cols>div{background:var(--deep);padding:16px;max-height:500px;overflow:auto}
+h3{font-size:18px}.list li{padding:10px 0}
+@media(max-width:900px){.stage{grid-template-columns:1fr}#map{height:60vh;min-height:400px}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.cols{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <header class="band">
 <div class="wrap">
-<h1>Agressions armées et cyberattaques dans le monde</h1>
+<h1>Centre de surveillance mondiale</h1>
 <p class="lede" id="lede">Instantané de la veille L'Heure H. Cliquez un point pour lire les titres et ouvrir les articles.</p>
 <div class="figs" id="figs"></div>
 </div>
@@ -66,12 +87,7 @@ h3{font-size:24px;font-weight:600;margin:0 0 12px}
 <div class="chips" id="chips" role="group" aria-label="Couches affichées"></div>
 <div class="stage">
 <div class="mapbox">
-<svg id="map" role="img" aria-label="Carte du monde des incidents"></svg>
-<div class="ctl">
-<button type="button" id="zin" aria-label="Zoomer">+</button>
-<button type="button" id="zout" aria-label="Dézoomer">−</button>
-<button type="button" id="zreset" aria-label="Revenir à la vue du monde">⟲</button>
-</div>
+<div id="map" aria-label="Carte détaillée du monde des incidents"></div>
 <p class="wait" id="wait">Chargement de la carte…</p>
 </div>
 <aside id="panel" aria-live="polite">
@@ -112,6 +128,7 @@ h3{font-size:24px;font-weight:600;margin:0 0 12px}
 
 <script src="vendor/d3.min.js"></script>
 <script src="vendor/topojson.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -130,11 +147,13 @@ const L=[
  {k:'inc',name:'Incidents L\'Heure H',col:'#fff',on:true}
 ];
 
-const svg=d3.select('#map');
-const g=svg.append('g');
-const proj=d3.geoNaturalEarth1();
-const path=d3.geoPath(proj);
-let W=0,H=0,K=1,world=null,D=null;
+let D=null;
+const map=window.L?window.L.map('map',{worldCopyJump:true,minZoom:2,maxZoom:19}).setView([25,0],2):null;
+const layers={};
+if(map){
+ window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">Contributeurs OpenStreetMap</a>'}).addTo(map);
+ for(const layer of L){layers[layer.k]=window.L.layerGroup();if(layer.on)layers[layer.k].addTo(map)}
+}
 
 function radius(k,d){
  if(k==='viol')return Math.min(16,3.5+Math.sqrt(d.a||1)/1.6);
@@ -166,48 +185,24 @@ function show(k,d,el){
 }
 
 function draw(){
- if(!world||!D)return;
- const box=svg.node().getBoundingClientRect();W=box.width;H=box.height;
- svg.attr('viewBox',`0 0 ${W} ${H}`);
- proj.fitExtent([[6,6],[W-6,H-6]],{type:'Sphere'});
- g.selectAll('*').remove();
- g.append('path').attr('class','sphere').attr('d',path({type:'Sphere'}));
- g.append('g').selectAll('path').data(world).join('path').attr('class','country').attr('d',path);
- const order=['conf','mal','out','viol','inc','cy'];
- for(const l of order.map(k=>L.find(x=>x.k===k))){
-  const rows=D[l.k]||[];
-  const layer=g.append('g').attr('data-k',l.k).style('display',l.on?null:'none');
-  const sorted=l.k==='viol'?[...rows].sort((a,b)=>b.a-a.a):rows;
-  layer.selectAll('circle').data(sorted).join('circle')
-   .attr('class','pt')
-   .attr('cx',d=>proj([d.lng,d.lat])[0]).attr('cy',d=>proj([d.lng,d.lat])[1])
-   .attr('r',d=>radius(l.k,d)/Math.sqrt(K))
-   .attr('fill',l.k==='cy'?'none':l.col)
-   .attr('stroke',l.k==='cy'?l.col:(l.k==='inc'?'var(--bg)':'none'))
-   .attr('stroke-width',l.k==='cy'?3.5/Math.sqrt(K):1)
-   .attr('fill-opacity',l.k==='conf'||l.k==='mal'?.55:.85)
-   .attr('tabindex',l.k==='mal'||l.k==='conf'?null:0)
-   .on('click',function(e,d){show(l.k,d,this)})
-   .on('keydown',function(e,d){if(e.key==='Enter'||e.key===' '){e.preventDefault();show(l.k,d,this)}})
-   .append('title').text(d=>d.n||d.t||d.r||d.f);
+ if(!map||!D)return;
+ for(const layer of L){
+  const group=layers[layer.k];group.clearLayers();
+  for(const item of D[layer.k]||[]){
+   if(!Number.isFinite(Number(item.lat))||!Number.isFinite(Number(item.lng))||item.lat===null||item.lng===null)continue;
+   const color=layer.col.startsWith('var(')?getComputedStyle(document.documentElement).getPropertyValue(layer.col.slice(4,-1)).trim():layer.col;
+   const marker=window.L.circleMarker([Number(item.lat),Number(item.lng)],{radius:radius(layer.k,item),color,weight:layer.k==='cy'?3:1,fillColor:color,fillOpacity:layer.k==='cy'?0:.75});
+   marker.bindTooltip(String(item.n||item.t||item.r||item.f||'Incident').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+   marker.on('click',()=>show(layer.k,item));marker.addTo(group);
+  }
  }
 }
-
-const zoom=d3.zoom().scaleExtent([1,12]).on('zoom',e=>{
- K=e.transform.k;g.attr('transform',e.transform);
- g.selectAll('circle').attr('r',function(d){const k=this.parentNode.dataset.k;return radius(k,d)/Math.sqrt(K)})
-  .attr('stroke-width',function(){return this.parentNode.dataset.k==='cy'?3.5/Math.sqrt(K):1});
-});
-svg.call(zoom);
-$('#zin').addEventListener('click',()=>svg.transition().duration(250).call(zoom.scaleBy,1.6));
-$('#zout').addEventListener('click',()=>svg.transition().duration(250).call(zoom.scaleBy,1/1.6));
-$('#zreset').addEventListener('click',()=>svg.transition().duration(250).call(zoom.transform,d3.zoomIdentity));
 
 function chips(){
  $('#chips').innerHTML=L.map(l=>`<button type="button" class="chip" id="chip-${l.k}" aria-pressed="${l.on}"><i style="background:${l.col}"></i>${esc(l.name)} <span class="note">${(D[l.k]||[]).length}</span></button>`).join('');
  for(const l of L)$('#chip-'+l.k).addEventListener('click',e=>{
   l.on=!l.on;e.currentTarget.setAttribute('aria-pressed',l.on);
-  g.select(`g[data-k="${l.k}"]`).style('display',l.on?null:'none');
+  if(l.on)layers[l.k].addTo(map);else map.removeLayer(layers[l.k]);
  });
 }
 
@@ -224,10 +219,9 @@ function lists(){
  $('#lede').textContent=`Instantané du ${iso(D.snapshot)} : veille L'Heure H (${art} articles cyber). Cliquez un point pour lire les titres et ouvrir les articles.`;
 }
 
-Promise.all([fetch('world.json').then(r=>r.json()),fetch('data.json').then(r=>r.json())]).then(([w,d])=>{
- world=topojson.feature(w,w.objects.countries).features;D=d;
+Promise.all([fetch('data.json').then(r=>{if(!r.ok)throw Error('data');return r.json()})]).then(([d])=>{
+ if(!map)throw Error('map');D=d;
  $('#wait').remove();chips();lists();draw();
- const ro=new ResizeObserver(draw);ro.observe(svg.node());
 }).catch(()=>{$('#wait').textContent='La carte n\'a pas pu se charger. Rechargez la page.'});
 }
 </script>
