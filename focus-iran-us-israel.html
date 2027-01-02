@@ -53,7 +53,7 @@ aside li{margin-bottom:7px;font-size:13px}
 <body>
 <header class="band"><div class="wrap">
   <h1>Iran · États-Unis · Israël — carte vivante</h1>
-  <p class="lede">Événements de conflit, vols militaires, navires de guerre et actualités, filtrés sur ces trois pays. Données du flux public ShadowBroker.</p>
+  <p class="lede">Avions militaires en vol et frappes/missiles signalés par la presse, filtrés sur ces trois pays. Données du flux public ShadowBroker.</p>
   <div class="status">
     <span id="live"><span class="dot" id="livedot"></span><span id="livetxt">Chargement…</span></span>
     <button class="btn" id="refresh" type="button">↻ Rafraîchir</button>
@@ -76,7 +76,7 @@ aside li{margin-bottom:7px;font-size:13px}
     </aside>
   </div>
   <p class="foot">
-    Les positions et événements viennent du flux public ShadowBroker (sources automatiques : GDELT pour les événements, suivi ADS-B/AIS pour avions et navires). <b>Titres et positions non vérifiés un à un, à recouper avant toute diffusion.</b> Un événement regroupe plusieurs articles d'un même lieu ; sa position peut être approximative. Les actifs en eaux internationales (hors frontières des trois pays) ne sont pas affichés. Aucune attribution n'est un fait établi. Respect de la présomption d'innocence.
+    <b>« Missiles » :</b> le flux public ne fournit pas de trajectoire de missile en temps réel (ça n'existe pas dans ces données). La couche rouge montre les <b>lieux où la presse signale des frappes ou des combats</b> (clusters GDELT) — pas des missiles suivis en direct. Les <b>avions militaires</b> viennent du suivi ADS-B. <b>Positions et titres non vérifiés un à un, à recouper avant toute diffusion.</b> Un événement regroupe plusieurs articles d'un même lieu ; sa position peut être approximative. Les actifs en eaux internationales (hors frontières des trois pays) ne sont pas affichés. Aucune attribution n'est un fait établi. Respect de la présomption d'innocence.
   </p>
 </div></main>
 
@@ -104,10 +104,8 @@ const proj=d3.geoNaturalEarth1(),path=d3.geoPath(proj);
 let W=0,H=0,D=null,selected=null;
 
 const L=[
- {k:'conflict',name:'Événements de conflit',col:'var(--red)',on:true},
- {k:'mil',name:'Vols militaires',col:'var(--sky)',on:true},
- {k:'ship',name:'Navires de guerre',col:'var(--orange)',on:true},
- {k:'uav',name:'Drones (UAV)',col:'#b388ff',on:false}
+ {k:'mil',name:'Avions militaires',col:'var(--sky)',on:true},
+ {k:'conflict',name:'Frappes / missiles signalés',col:'var(--red)',on:true}
 ];
 
 function countryOf(lng,lat){
@@ -124,7 +122,7 @@ function show(k,d,el){
  const p=$('#panel');let h='';
  if(k==='conflict'){
   const links=(d.urls||[]).slice(0,5).map((u,i)=>`<li><a href="${esc(u)}" target="_blank" rel="noopener">Article ${i+1}</a></li>`).join('');
-  h=`<h2>${esc(d.place)}</h2><p class="meta">${esc(TARGETS[d.cty]||d.cty)} · ${esc(gd(d.date))} · ${esc(d.n)} article(s) · intensité ${d.gold}</p>${links?`<ul>${links}</ul>`:''}<p class="note">Cluster d'événements GDELT (presse automatique), non vérifié.</p>`;
+  h=`<h2>🚀 ${esc(d.place)}</h2><p class="meta">${esc(TARGETS[d.cty]||d.cty)} · ${esc(gd(d.date))} · ${esc(d.n)} article(s) signalant frappes/combats</p>${links?`<ul>${links}</ul>`:''}<p class="note">Lieu signalé par la presse (GDELT), non vérifié. Ce n'est pas une trajectoire de missile en temps réel.</p>`;
  }else if(k==='mil'){
   h=`<h2>✈️ ${esc(d.callsign||d.registration||'Vol militaire')}</h2><p class="meta">${esc(TARGETS[d.cty]||d.cty)} · ${esc(d.military_type||d.type||'')} · ${esc(d.model||'')}</p><p class="note">Position ADS-B ; ne révèle pas la mission.</p>`;
  }else if(k==='ship'){
@@ -148,7 +146,7 @@ function draw(){
  g.selectAll('*').remove();
  g.append('path').attr('class','sphere').attr('d',path({type:'Sphere'}));
  g.append('g').selectAll('path').data(allCountries).join('path').attr('class',d=>'country '+(TARGETS[d.properties.name]?'tgt':'ctx')).attr('d',path);
- const order=['conflict','ship','mil','uav'];
+ const order=['conflict','mil'];
  for(const l of order.map(k=>L.find(x=>x.k===k))){
   const rows=D[l.k]||[];
   const layer=g.append('g').attr('data-k',l.k).style('display',l.on?null:'none');
@@ -191,8 +189,8 @@ async function load(){
   for(const ft of gdelt){
    const c=ft.geometry&&ft.geometry.coordinates;if(!c)continue;
    const p=ft.properties||{};
-   const qc=+p.quad_class||0, gold=+p.goldstein||0;
-   if(!(qc>=3||gold<=-2))continue;                 // conflit seulement
+   const qc=+p.quad_class||0, gold=+p.goldstein||0, code=String(p.event_code||'');
+   if(!(qc>=4||/^(19|20)/.test(code)))continue;     // frappes / combats / violence armée
    const cty=countryOf(c[0],c[1]);if(!cty)continue; // dans un des 3 pays
    conflict.push({lng:c[0],lat:c[1],cty,place:p.name||'',date:p.event_date||'',n:+p.num_articles||+p.count||1,gold,urls:p._urls_list||[]});
   }
